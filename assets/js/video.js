@@ -1,5 +1,5 @@
 // K&K Wonderland — the ad video plays inside the front phone of the product card, in place and tilted as the phone is;
-// the page stays visible and scrollable. Nothing of the video is requested before the tap. It starts without sound.
+// the page stays visible and scrollable. Nothing of the video is requested before the tap. It starts with sound.
 (function () {
   "use strict";
   var opener = document.querySelector("[data-video-open]"), player = document.querySelector("[data-cinema]"), front = document.querySelector(".product .dev.front");
@@ -38,9 +38,10 @@
     player.classList.add("on"); visual.classList.add("playing");
     document.body.classList.add("video-on");   // the lock demo and its status line step aside while the video plays
     line.style.transform = "scaleX(0)";
-    video.poster = player.getAttribute("data-poster"); video.src = player.getAttribute("data-src"); video.muted = true;   // starts silent; the speaker button turns the sound on
+    video.poster = player.getAttribute("data-poster"); video.src = player.getAttribute("data-src"); video.muted = false;   // starts with sound; the speaker button turns it off
     var p = video.play();
-    if (p && p.catch) p.catch(sync);   // blocked or failed: the play button of the player shows it
+    // A browser that refuses sound gets the video muted instead; if that fails too, the play button of the player shows it.
+    if (p && p.catch) p.catch(function () { video.muted = true; var q = video.play(); if (q && q.catch) q.catch(sync); });
     sync();
     bPause.focus({ preventScroll: true });
     timer = window.setTimeout(settle, reduce.matches ? 0 : MOVE);
