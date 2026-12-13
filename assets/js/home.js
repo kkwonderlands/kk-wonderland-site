@@ -88,7 +88,7 @@
     if (!parts.length) seed();
   }
 
-  var t = 0, spin = 1, mix = 0, px = 0, py = 0, tpx = 0, tpy = 0, sp = 0, ex = 0, ey = 0, tex = 0, tey = 0;
+  var touching = false, rest = 0, t = 0, spin = 1, mix = 0, px = 0, py = 0, tpx = 0, tpy = 0, sp = 0, ex = 0, ey = 0, tex = 0, tey = 0;
   function draw(dt) {
     var i, p, x, y, al, kind, size;
     ctx.clearRect(0, 0, W, H);
@@ -127,9 +127,11 @@
     spin += ((locked ? 0 : 1) - spin) * Math.min(1, dt * 2.4);
     mix += ((locked ? 1 : 0) - mix) * Math.min(1, dt * 3);
     if (!fine) { tex = Math.sin(t * 0.55) * 0.55; tey = Math.cos(t * 0.42) * 0.45; }   // touch devices: the lock sways on its own
-    px += (tpx - px) * Math.min(1, dt * 5); py += (tpy - py) * Math.min(1, dt * 5);
+    var quick = touching ? 14 : 5;
+    px += (tpx - px) * Math.min(1, dt * quick); py += (tpy - py) * Math.min(1, dt * quick);
     // the mark follows the mouse; on touch devices it sways and also follows the finger or the tilt of the phone
-    var mx = fine ? px : Math.max(-1.3, Math.min(1.3, ex * 1.2 + px)), my = fine ? py : Math.max(-1.3, Math.min(1.3, ey * 1.2 + py));
+    var calm = touching ? 0 : 1;   // a finger takes over from the idle sway
+    var mx = fine ? px : ex * calm + px * 1.7, my = fine ? py : ey * calm + py * 1.7;
     mark.style.setProperty("--ry", (mx * 20).toFixed(2) + "deg"); mark.style.setProperty("--rx", (-my * 16).toFixed(2) + "deg");
     ex += (tex - ex) * Math.min(1, dt * 5); ey += (tey - ey) * Math.min(1, dt * 5);
     if (emblem) { emblem.style.setProperty("--ry", (ex * 22).toFixed(2) + "deg"); emblem.style.setProperty("--rx", (-ey * 18).toFixed(2) + "deg"); }
@@ -150,18 +152,24 @@
   window.requestAnimationFrame(frame);
 
   if (!fine) {
-    var touching = false, b0 = null, g0 = null;
+    // The mark leans towards the finger, also while the page is being scrolled; without a finger it follows the tilt of the phone.
+    var b0 = null, g0 = null;
     var unit = function (v) { return v < -1 ? -1 : v > 1 ? 1 : v; };
     var follow = function (e) {
-      var f = e.touches[0], r = stage.getBoundingClientRect();
+      var f = e.touches[0];
       if (!f) return;
-      touching = true; tpx = unit(((f.clientX - r.left) / r.width - 0.5) * 2); tpy = unit(((f.clientY - r.top) / r.height - 0.5) * 2);
+      touching = true; window.clearTimeout(rest);
+      tpx = unit((f.clientX / window.innerWidth - 0.5) * 2.4);   // from the middle of the screen, so both sides lean alike
+      tpy = unit((f.clientY / window.innerHeight - 0.5) * 2.4);
     };
-    var release = function () { touching = false; tpx = 0; tpy = 0; };
-    stage.addEventListener("touchstart", follow, { passive: true });
-    stage.addEventListener("touchmove", follow, { passive: true });
-    stage.addEventListener("touchend", release);
-    stage.addEventListener("touchcancel", release);
+    var release = function () {   // the lean stays for a moment, then the mark settles
+      window.clearTimeout(rest);
+      rest = window.setTimeout(function () { touching = false; tpx = 0; tpy = 0; }, 900);
+    };
+    window.addEventListener("touchstart", follow, { passive: true });
+    window.addEventListener("touchmove", follow, { passive: true });
+    window.addEventListener("touchend", release, { passive: true });
+    window.addEventListener("touchcancel", release, { passive: true });
     window.addEventListener("deviceorientation", function (e) {
       if (touching || e.beta === null || e.gamma === null) return;
       if (b0 === null) { b0 = e.beta; g0 = e.gamma; }
