@@ -98,6 +98,7 @@
 /* the rune assembles: a K and a mirrored K come in from both sides and merge on one stem, the bar makes the +, the circle closes, the glow comes on.
    Runs once on load (class play); home.js replays it on click or tap. Without animation every part rests in its final place. */
 .mark { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mark.wait svg, .mark.wait .halo { opacity: 0; }
 .mark .bar { transform-box: view-box; transform-origin: 50px 50px; }
 .mark .ring { stroke-dasharray: 1; }
 .mark.play .kr { animation: k-right 1.55s cubic-bezier(0.3, 0.85, 0.3, 1) both; }

@@ -13,10 +13,25 @@
   var product = document.querySelector(".product"), visual = document.querySelector(".visual");
   root.classList.add("fx");
 
-  // ---- the mark assembles once on load (CSS); a click or tap plays it again ----
-  mark.addEventListener("click", function () {
-    mark.classList.remove("play"); void mark.offsetWidth; mark.classList.add("play");
-  });
+  // ---- the mark assembles when the visitor actually sees the page; a click or tap plays it again ----
+  // (A phone often paints late or restores a tab: an animation that starts with the stylesheet is over before anybody looks.)
+  function assemble() { mark.classList.remove("wait", "play"); void mark.offsetWidth; mark.classList.add("play"); }
+  mark.addEventListener("click", assemble);
+  if (!reduce) {
+    var timer = 0, hiddenAt = 0;
+    var later = function () {
+      window.clearTimeout(timer); mark.classList.remove("play"); mark.classList.add("wait");
+      if (document.visibilityState === "hidden") return;   // visibilitychange starts it
+      timer = window.setTimeout(assemble, 600);
+    };
+    mark.classList.remove("play"); mark.classList.add("wait");
+    if (document.readyState === "complete") later(); else window.addEventListener("load", later);
+    window.addEventListener("pageshow", function (e) { if (e.persisted) later(); });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (mark.classList.contains("wait") || (hiddenAt && Date.now() - hiddenAt > 20000)) later();
+    });
+  }
 
   // ---- reveal on scroll ----
   var items = [].slice.call(document.querySelectorAll(".reveal"));
@@ -113,7 +128,8 @@
     mix += ((locked ? 1 : 0) - mix) * Math.min(1, dt * 3);
     if (!fine) { tex = Math.sin(t * 0.55) * 0.55; tey = Math.cos(t * 0.42) * 0.45; }   // touch devices: the lock sways on its own
     px += (tpx - px) * Math.min(1, dt * 5); py += (tpy - py) * Math.min(1, dt * 5);
-    var mx = fine ? px : ex, my = fine ? py : ey;
+    // the mark follows the mouse; on touch devices it sways and also follows the finger or the tilt of the phone
+    var mx = fine ? px : Math.max(-1.3, Math.min(1.3, ex * 1.2 + px)), my = fine ? py : Math.max(-1.3, Math.min(1.3, ey * 1.2 + py));
     mark.style.setProperty("--ry", (mx * 20).toFixed(2) + "deg"); mark.style.setProperty("--rx", (-my * 16).toFixed(2) + "deg");
     ex += (tex - ex) * Math.min(1, dt * 5); ey += (tey - ey) * Math.min(1, dt * 5);
     if (emblem) { emblem.style.setProperty("--ry", (ex * 22).toFixed(2) + "deg"); emblem.style.setProperty("--rx", (-ey * 18).toFixed(2) + "deg"); }
@@ -132,6 +148,27 @@
   }
   window.addEventListener("load", measure);
   window.requestAnimationFrame(frame);
+
+  if (!fine) {
+    var touching = false, b0 = null, g0 = null;
+    var unit = function (v) { return v < -1 ? -1 : v > 1 ? 1 : v; };
+    var follow = function (e) {
+      var f = e.touches[0], r = stage.getBoundingClientRect();
+      if (!f) return;
+      touching = true; tpx = unit(((f.clientX - r.left) / r.width - 0.5) * 2); tpy = unit(((f.clientY - r.top) / r.height - 0.5) * 2);
+    };
+    var release = function () { touching = false; tpx = 0; tpy = 0; };
+    stage.addEventListener("touchstart", follow, { passive: true });
+    stage.addEventListener("touchmove", follow, { passive: true });
+    stage.addEventListener("touchend", release);
+    stage.addEventListener("touchcancel", release);
+    window.addEventListener("deviceorientation", function (e) {
+      if (touching || e.beta === null || e.gamma === null) return;
+      if (b0 === null) { b0 = e.beta; g0 = e.gamma; }
+      b0 += (e.beta - b0) * 0.01; g0 += (e.gamma - g0) * 0.01;   // the way the phone is held becomes the new middle
+      tpx = unit((e.gamma - g0) / 18); tpy = unit((e.beta - b0) / 18);
+    });
+  }
 
   if (fine) {
     stage.addEventListener("pointermove", function (e) {
